@@ -1,0 +1,6 @@
+{
+  "tolerance": 1e-11,
+  "sweeps": 80,
+  "visits": 4000,
+  "checkEvery": 1
+}

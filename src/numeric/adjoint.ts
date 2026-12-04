@@ -18,6 +18,12 @@ export function linearRules(raw: unknown = {}): LinearRules {
   };
 }
 
+export interface ForwardSnapshot {
+  status: string;
+  values: Float64Array | null;
+  margins: Balance['margins'];
+}
+
 interface Workspace {
   rightOffset: number;
   diagonal: Float64Array;
@@ -27,7 +33,7 @@ interface Workspace {
   rhs: number;
 }
 
-function system(kernel: Kernel, output: Balance, seed: number[]): Workspace {
+function system(kernel: Kernel, output: ForwardSnapshot, seed: number[]): Workspace {
   need(output.status === 'converged' && output.values && output.margins, '未收敛，不能计算可用方向');
   need(output.margins.underflow === 0, '可行的活跃边已下溢，无法保证方向');
   const support = kernel.support;
@@ -124,7 +130,7 @@ export interface Derivative {
   visits: number;
 }
 
-export function direction(kernel: Kernel,output: Balance,raw: unknown,rules=linearRules()):Derivative {
+export function direction(kernel: Kernel,output: ForwardSnapshot,raw: unknown,rules=linearRules()):Derivative {
   const edgeCount=kernel.problem.arcs.length;
   const seed=vector(raw,edgeCount,-1e6,1e6,'连接方向');
   const edges=kernel.support.active.length;
@@ -156,7 +162,7 @@ export function direction(kernel: Kernel,output: Balance,raw: unknown,rules=line
   return {...common,status:'checked',reason:'residual',values:answer};
 }
 
-export function featureAdjoint(kernel: Kernel,output: Balance,seed: unknown,rules=linearRules()) {
+export function featureAdjoint(kernel: Kernel,output: ForwardSnapshot,seed: unknown,rules=linearRules()) {
   // The constrained Jacobian for cost is symmetric.
   const d=direction(kernel,output,seed,rules);
   const values=d.values;

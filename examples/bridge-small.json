@@ -1,0 +1,84 @@
+{
+  "name": "bridge-small",
+  "left": [
+    {
+      "id": "w1",
+      "group": "yard-west",
+      "mass": 1.0
+    },
+    {
+      "id": "w2",
+      "group": "yard-west",
+      "mass": 1.02
+    },
+    {
+      "id": "e1",
+      "group": "yard-east",
+      "mass": 0.98
+    }
+  ],
+  "right": [
+    {
+      "id": "v1",
+      "group": "line-west",
+      "mass": 1.0
+    },
+    {
+      "id": "v2",
+      "group": "line-west",
+      "mass": 1.0
+    },
+    {
+      "id": "u1",
+      "group": "line-east",
+      "mass": 1.0
+    }
+  ],
+  "features": [],
+  "coefficients": [],
+  "temperature": 1,
+  "arcs": [
+    {
+      "id": "br",
+      "from": "w2",
+      "to": "u1",
+      "base": 1,
+      "feature": []
+    },
+    {
+      "id": "c1",
+      "from": "w1",
+      "to": "v1",
+      "base": 0,
+      "feature": []
+    },
+    {
+      "id": "c2",
+      "from": "w1",
+      "to": "v2",
+      "base": 2,
+      "feature": []
+    },
+    {
+      "id": "c3",
+      "from": "w2",
+      "to": "v1",
+      "base": 2,
+      "feature": []
+    },
+    {
+      "id": "c4",
+      "from": "w2",
+      "to": "v2",
+      "base": 0,
+      "feature": []
+    },
+    {
+      "id": "el",
+      "from": "e1",
+      "to": "u1",
+      "base": 0,
+      "feature": []
+    }
+  ]
+}

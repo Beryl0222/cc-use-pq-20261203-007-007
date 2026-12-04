@@ -1,0 +1,16 @@
+{
+  "groups": [
+    "yard-west:line-west",
+    "yard-west:line-east"
+  ],
+  "precision": 0.000001,
+  "maxRefine": 0,
+  "decision": "refine",
+  "gradient": {
+    "seed": [0, 1, 0, 0, 1, 0],
+    "tolerance": 0.000001,
+    "linear": {
+      "tolerance": 1e-9
+    }
+  }
+}

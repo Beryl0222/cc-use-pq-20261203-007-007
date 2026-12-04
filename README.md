@@ -9,6 +9,8 @@ npm run build
 npm start -- solve examples/transfer.json /tmp/transfer.json
 npm start -- verify /tmp/transfer.json
 npm start -- direction examples/transfer.json examples/direction.json /tmp/transfer-direction.json
+npm start -- credential examples/bridge-small.json examples/bridge-request.json /tmp/bridge-small.json examples/bridge-tight-rules.json
+npm run bridge
 npm test
 npm run acceptance
 ```
@@ -30,5 +32,17 @@ npm run acceptance
 - `price` 对照不带熵的最小运输代价，核对温度变化的边量响应。`trace` 接受 `low`、`high`、`points`。
 - `closures` 接收若干带名称的断边组，分别从相同的未执行计划重新求解。`frontier` 批量比较参数；`select` 对每组结果应用调用方的上下界后保留互不压倒的候选。
 - `batch` 在一次可控预算下顺次处理多个独立算例。用 `npm start -- help` 查看所有参数。
+
+## 带误差凭据的受限求解
+
+`credential PROBLEM REQUEST OUTPUT [RULES] [CHECKPOINT]`（别名 `restricted`、`certify`、`bounded`）在**同样的允许边与两侧边际**下暂缓部分连接的迭代，但对每个请求量交付本次运行重新计算的误差区间与接受结论。请求可含 `groups`（`左组:右组` 路线组键，缺省为全部）、`precision`（区间宽度精度，默认 1e-6，小于一单位的量按 `precision*max(1,规模)` 核对）、`maxRefine`、`decision`（证据不足时 `refine` 或 `hold`→`pending`）与可选 `gradient`（调价方向 `seed`、`tolerance`、`linear`）。规则仍用 `tolerance`、`sweeps`、`visits`、`checkEvery`；结构预检、组桥分析与区间汇总不占数值预算。
+
+每条连接在制品 `facts` 中是且仅是一种事实：`structural-zero`（结构不允许走，`zero-margin`/`forced-zero`，区间恒为 0）、`fixed-channel`（由单度节点边际或组间割量唯一确定的补偿通道，货量由边际直接凭据，宽度为 0）、`solved`（残差自由度块在预算内收敛，区间为解值加数值余量）、`provisional`（已迭代但预算截止，只给未收敛快照与结构包络）、`deferred`（本次还未访问，只给 `[0, min(两侧货量)]` 等结构可行包络）。**“结构不允许走”与“本次还未算到”分开列示**，暂停计算不等于零货量。
+
+组级多图上用 Tarjan 桥识别“两组之间唯一补偿通道”，并按删桥后的割量由两侧边际算出其强制货量；这类桥即使看似低量也强制进入 `channels`、路线组、总边际与目标值的精度判断，并从残差边际中扣除后只迭代剩余自由度子问题。`margins.total`、`margins.nodes`、`groups` 与 `objective`（运输代价与熵项分别按区间端点传播）都给出 `low/high/width/limit/accepted`，区间包含同一问题高精度全量解（`tests/credential.test.ts` 逐条核对）。总体 `state` 为 `certified`、`refine`（附签名 `checkpoint` 与 `nextPlan`，可把输出文件作为第五个参数续算，或用更大的 RULES）、`pending`（请求要求保留待定）或 `numeric`（下溢/非有限）。断点绑定 `inputHash`、`supportHash` 与请求摘要，摘要损坏或算例/请求改变一律拒绝；续算只恢复势与计数，**凭据区间每次重算，不沿用上次输入的估计**。
+
+带 `gradient` 的请求在正向达到同一精度范围后，用凭据装配的分配向量走与 `adjoint` 相同的约束雅可比/CG 流程，交付 `gradient.state`（`accepted`/`refine`/`unavailable`）、`adjointStatus`、CG 残差、质量守恒残差与前向区间传播界 `envelopeBound`；前向未认证或下溢时梯度分别为 `refine`/`unavailable`，即前向与反向资格分别交付。
+
+桥边对照算例：`examples/bridge-small.json` 中桥 `br`（`yard-west:line-east`）是唯一跨组通道但割量仅 0.02，残差周期对称，紧预算 `examples/bridge-tight-rules.json`（`visits:60`）下 20 次访问即认证、梯度接受；把同一 `br` 改为割量 1.5 的唯一承接边（`examples/bridge-unique.json`，残差周期改为不对称高对比）后，同一预算用满 60 次访问只完成 3 扫，路线组宽度退化为 4.6、目标宽度约 16，状态 `refine` 且梯度暂不交付；用 `examples/bridge-refined-rules.json` 凭断点续算（664 次访问、33 个追加扫描）后回到 `certified`，组宽约 1e-9、梯度 `accepted`，且凭据梯度与有限差分/全量解析梯度差小于 1e-13。运行 `npm run bridge` 复现全部 28 项核对并生成 `examples/bridge-comparison.json`（含区间包含核对与梯度差分交叉验证）。
 
 核心入口也可通过 `artifact/run`、`support/prepare` 和 `numeric/adjoint` 独立调用，数值求解只依赖本地数据。

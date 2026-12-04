@@ -17,6 +17,7 @@ import {closures} from './analysis/closures.js';
 import {checkDirection} from './analysis/check-direction.js';
 import {schedule} from './analysis/jobs.js';
 import {difference} from './analysis/metrics.js';
+import {credentialSolve} from './analysis/credential.js';
 import {readProblem,readRules} from './domain/problem.js';
 import {need,quantity,record} from './domain/validate.js';
 import {featureAdjoint,linearRules} from './numeric/adjoint.js';
@@ -183,6 +184,31 @@ const methods = {
     await save(output,result);
     return {spent:result.spent,processed:result.processed};
   },
+  async credential(args:string[]) {
+    count(args,3,5);
+    const [input,request,output,options,checkpoint]=args;
+    distinguish(output,input,request,options,checkpoint);
+    const p=readProblem(await read(input));
+    const query=await read(request);
+    const settings=readRules(await optional(options));
+    const previous=await optional(checkpoint);
+    const report=credentialSolve(p,query,settings,previous);
+    await save(output,report);
+    if (report.state==='infeasible') return {state:'infeasible',detail:report.stop.kind,digest:report.inputHash};
+    return {
+      state:report.state,
+      precision:report.precision,
+      groups:report.groups.filter(g=>g.accepted).length+'/'+report.groups.length,
+      visits:report.work.visitsUsed,
+      budgetLimit:report.work.visitsLimit,
+      bridges:report.channels.filter(c=>c.bridge).length,
+      facts:report.work.edgeCounts,
+      forward:report.forward.state,
+      gradient:report.gradient?.state??null,
+      gradientAdjoint:report.gradient?.adjointStatus??null,
+      checkpoint:report.checkpoint!==null,
+    };
+  },
 };
 const help=[
   'solve PROBLEM OUTPUT [RULES] [CHECKPOINT]',
@@ -202,6 +228,7 @@ const help=[
   'select PROBLEM REQUEST OUTPUT [RULES]',
   'closures PROBLEM REQUEST OUTPUT [RULES]',
   'batch REQUEST OUTPUT',
+  'credential PROBLEM REQUEST OUTPUT [RULES] [CHECKPOINT]',
 ];
 
 export async function main(argv:string[]) {
@@ -211,8 +238,12 @@ export async function main(argv:string[]) {
       console.log(canonical({usage:'npm start -- COMMAND ARGUMENTS',commands:help}));
       return 0;
     }
-    need(Object.hasOwn(methods,operation),'未知命令 '+operation);
-    const result=await methods[operation as keyof typeof methods](args);
+    const aliases:Record<string,keyof typeof methods>={
+      restricted:'credential',certify:'credential',bounded:'credential',
+    };
+    const key=aliases[operation]??operation;
+    need(Object.hasOwn(methods,key),'未知命令 '+operation);
+    const result=await methods[key](args);
     console.log(canonical(result));
     return 'equal' in result && !result.equal ? 2 : 0;
   } catch (error) {
